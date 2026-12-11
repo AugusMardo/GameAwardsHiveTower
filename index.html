@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0b10">
+<meta name="robots" content="noindex, nofollow">
+<title>Prode Game Awards</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .wrap { max-width: 560px; margin: 0 auto; padding: 0 14px 90px; }
+  header { position: sticky; top: 0; z-index: 10; background: rgba(12,11,16,.92); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  .top { max-width: 560px; margin: 0 auto; padding: 12px 14px 0; }
+  .brand { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .brand h1 { margin: 0; font-size: 18px; } .brand h1 span { color: var(--gold); }
+  .who { font-size: 13px; color: var(--muted); background: none; border: 0; padding: 4px 0; text-align: right; }
+  .sub-brand { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .tabs { display: flex; gap: 4px; margin-top: 8px; }
+  .tabs button { flex: 1 1 auto; background: none; border: 0; padding: 10px 2px; color: var(--muted); font-weight: 600; font-size: 13px; white-space: nowrap; border-bottom: 2px solid transparent; }
+  .tabs button.on { color: var(--text); border-bottom-color: var(--gold); }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); margin-top: 12px; overflow: hidden; }
+  .chead { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 12px 12px 8px 14px; }
+  .chead h2 { margin: 0; font-size: 16px; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-top: 1px solid var(--line); min-height: 44px; }
+  .row .nn { flex: 1; font-size: 15px; }
+  .row.win { background: var(--gold-soft); } .row.win .nn { color: var(--gold); font-weight: 700; }
+  .mark { width: 40px; text-align: center; font-size: 18px; } .mark.off { opacity: .15; filter: grayscale(1); }
+  .result { display: flex; gap: 14px; padding: 10px 14px; border-top: 1px solid var(--line); font-size: 14px; }
+  .result .ok { color: var(--ok); font-weight: 700; } .result .no { color: var(--muted); }
+  .who-hit { padding: 0 14px 12px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .boards { display: grid; gap: 14px; margin-top: 14px; }
+  .ahint { font-size: 13px; color: var(--muted); margin: 14px 2px 0; }
+  .empty-tab { text-align: center; color: var(--muted); padding: 40px 10px; }
+  .gate { max-width: 420px; margin: 0 auto; padding: 14vh 20px 40px; text-align: center; }
+  .gate .trophy { font-size: 56px; }
+  .gate h1 { font-size: 26px; margin: 8px 0 6px; }
+  .gate p { color: var(--muted); margin: 0 0 24px; }
+  .gate input { width: 100%; padding: 15px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 18px; text-align: center; }
+  .gate input:focus { outline: 2px solid var(--gold); border-color: transparent; }
+  .gate .go { width: 100%; margin-top: 12px; padding: 15px; border: 0; border-radius: 12px; background: var(--gold); color: #1d1606; font-weight: 800; font-size: 17px; }
+  .gate .err { color: var(--bad); min-height: 1.4em; margin-top: 10px; font-size: 14px; }
+  .people { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .people button { padding: 14px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); font-weight: 700; font-size: 16px; }
+  .people button:active { background: var(--surface-2); }
+  .gate .skip { margin-top: 16px; background: none; border: 0; color: var(--muted); text-decoration: underline; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="common.js"></script>
+<script src="stats.js"></script>
+<script>
+const app = document.getElementById("app");
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} },
+};
+let S = null, ME = store.get("res_me"), tab = store.get("res_tab") || "rank", openGame = null, myVotes = {};
+
+// ---------- Desencriptado (PBKDF2 + HMAC-SHA256 en modo contador, encrypt-then-MAC) ----------
+const b64d = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function decryptBox(pw, box) {
+  const sub = crypto.subtle;
+  const salt = b64d(box.salt), nonce = b64d(box.nonce), ct = b64d(box.ct), tag = b64d(box.tag);
+  const base = await sub.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]);
+  const bits = new Uint8Array(await sub.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: box.iter }, base, 512));
+  const hk = raw => sub.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+  const encKey = await hk(bits.slice(0, 32)), macKey = await hk(bits.slice(32));
+  const macData = new Uint8Array(salt.length + nonce.length + ct.length);
+  macData.set(salt, 0); macData.set(nonce, salt.length); macData.set(ct, salt.length + nonce.length);
+  if (!(await sub.verify("HMAC", macKey, tag, macData))) throw new Error("bad-password");
+  const n = Math.ceil(ct.length / 32);
+  const blocks = await Promise.all(Array.from({ length: n }, (_, i) => {
+    const m = new Uint8Array(nonce.length + 4); m.set(nonce, 0); new DataView(m.buffer).setUint32(nonce.length, i);
+    return sub.sign("HMAC", encKey, m);
+  }));
+  const out = new Uint8Array(ct.length);
+  blocks.forEach((b, i) => { const k = new Uint8Array(b); for (let j = 0; j < 32 && i * 32 + j < ct.length; j++) out[i * 32 + j] = ct[i * 32 + j] ^ k[j]; });
+  return JSON.parse(new TextDecoder().decode(out));
+}
+
+async function unlock(pw) {
+  const r = await fetch("datos.enc.json", { cache: "no-store" });
+  if (!r.ok) throw new Error("No se pudieron cargar los datos");
+  return decryptBox(pw, await r.json());
+}
+
+function showGate(msg) {
+  app.innerHTML = `<div class="gate"><div class="trophy">🏆</div><h1>Prode Game Awards</h1>
+    <p>Resultados finales · poné la contraseña</p>
+    <form id="f"><input id="pw" type="password" placeholder="Contraseña" autocomplete="current-password" autofocus>
+    <button class="go">Entrar</button></form><div class="err" id="err">${esc(msg || "")}</div></div>`;
+  document.getElementById("f").onsubmit = async e => {
+    e.preventDefault();
+    const pw = document.getElementById("pw").value, err = document.getElementById("err");
+    if (!pw) return;
+    err.textContent = "Abriendo…"; err.style.color = "var(--muted)";
+    try { S = await unlock(pw); store.set("res_pw", pw); afterUnlock(); }
+    catch (ex) { err.style.color = ""; err.textContent = ex.message === "bad-password" ? "Contraseña incorrecta" : ex.message; }
+  };
+}
+
+function afterUnlock() {
+  if (ME && !S.boardPred.some(p => p.key === ME)) ME = null;
+  if (ME === null && store.get("res_me") !== "none") return showWho();
+  start();
+}
+
+function showWho() {
+  const people = [...S.boardPred].sort((a, b) => a.name.localeCompare(b.name));
+  app.innerHTML = `<div class="gate"><div class="trophy">👋</div><h1>¿Quién sos?</h1>
+    <p>Así te resaltamos en los rankings y ves tus votos</p>
+    <div class="people">${people.map(p => `<button data-k="${esc(p.key)}">${esc(p.name)}</button>`).join("")}</div>
+    <button class="skip" id="skip">Solo quiero mirar</button></div>`;
+  app.querySelectorAll(".people button").forEach(b => b.onclick = () => { ME = b.dataset.k; store.set("res_me", ME); start(); });
+  document.getElementById("skip").onclick = () => { ME = null; store.set("res_me", "none"); start(); };
+}
+
+function start() {
+  const me = S.boardPred.find(p => p.key === ME);
+  myVotes = {};
+  if (me) S.categories.forEach(c => { const p = (c.picks || []).find(x => x.name === me.name); if (p) myVotes[c.id] = { pred: p.pred, want: p.want }; });
+  render();
+}
+
+function setTab(t) { tab = t; store.set("res_tab", t); render(); window.scrollTo(0, 0); }
+
+function closedCard(c) {
+  const v = myVotes[c.id] || {}, mine = !!ME;
+  const rows = c.nominees.map(n => `<div class="row ${c.winner === n ? "win" : ""}"><span class="nn">${c.winner === n ? "🏆 " : ""}${esc(n)}</span>
+    ${mine ? `<span class="mark ${v.pred === n ? "" : "off"}">🔮</span><span class="mark ${v.want === n ? "" : "off"}">❤️</span>` : ""}</div>`).join("");
+  const pOk = v.pred === c.winner, wOk = v.want === c.winner;
+  const hitP = (c.picks || []).filter(p => p.pred === c.winner).map(p => esc(p.name));
+  const hitW = (c.picks || []).filter(p => p.want === c.winner).map(p => esc(p.name));
+  return `<div class="card"><div class="chead"><h2>${esc(c.name)}</h2><span class="pts pts-${c.points}">${c.points} pts</span></div>${rows}
+    ${mine ? `<div class="result"><span class="${pOk ? "ok" : "no"}">🔮 ${pOk ? "+" + c.points : "—"}</span><span class="${wOk ? "ok" : "no"}">❤️ ${wOk ? "+" + c.points : "—"}</span></div>` : ""}
+    <div class="who-hit">🔮 ${hitP.length ? hitP.join(", ") : "nadie"}<br>❤️ ${hitW.length ? hitW.join(", ") : "nadie"}${potText(c) ? "<br>" + potText(c) : ""}</div></div>`;
+}
+
+function render() {
+  const me = S.boardPred.find(p => p.key === ME);
+  const closed = S.categories.filter(c => c.winner);
+  let body;
+  if (tab === "closed") body = closed.map(closedCard).join("") || `<div class="empty-tab">Sin ganadores</div>`;
+  else if (tab === "games") body = `<div class="boards">${gamesTabHTML(S, openGame)}</div>`;
+  else if (tab === "stats") body = statsTabHTML(S);
+  else body = `<div class="boards">${boardHTML(S.boardPred, "pred", ME)}${boardHTML(S.boardWant, "want", ME)}${extraBoardsHTML(S, ME)}</div>
+    <p class="muted" style="font-size:13px;margin-top:14px">Empates: se desempata con el otro ranking.</p>`;
+  const T = (id, label) => `<button data-t="${id}" class="${tab === id ? "on" : ""}">${label}</button>`;
+  app.innerHTML = `<header><div class="top">
+      <div class="brand"><div><h1>Prode <span>Game Awards</span></h1><div class="sub-brand">Resultados finales</div></div>
+        <button class="who" id="who">${me ? "Viendo como<br><b style='color:var(--text)'>" + esc(me.name) + "</b> ▾" : "¿Quién sos? ▾"}</button></div>
+      <div class="tabs">${T("rank", "Ranking")}${T("closed", "Ganadores")}${T("games", "Juegos")}${T("stats", "📊 Stats")}</div>
+    </div></header><div class="wrap">${body}</div>`;
+  app.querySelectorAll(".tabs button").forEach(b => b.onclick = () => setTab(b.dataset.t));
+  document.getElementById("who").onclick = showWho;
+  app.querySelectorAll("li.tap").forEach(li => li.onclick = () => { openGame = openGame === li.dataset.k ? null : li.dataset.k; render(); });
+}
+
+(async () => {
+  if (!window.crypto || !crypto.subtle) return showGate("Este navegador no puede abrir la página (necesita https)");
+  const pw = store.get("res_pw");
+  if (pw) { try { S = await unlock(pw); return afterUnlock(); } catch (e) { store.set("res_pw", null); } }
+  showGate();
+})();
+</script>
+</body>
+</html>
