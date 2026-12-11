@@ -49,6 +49,7 @@
 <div id="app"></div>
 <script src="common.js"></script>
 <script src="stats.js"></script>
+<script src="anuncios.js"></script>
 <script>
 const app = document.getElementById("app");
 const store = {
@@ -140,20 +141,25 @@ function closedCard(c) {
 function render() {
   const me = S.boardPred.find(p => p.key === ME);
   const closed = S.categories.filter(c => c.winner);
+  const hasAds = !!(S.anuncios && S.anuncios.length);
+  if (tab === "ads" && !hasAds) tab = "rank";
+  document.body.classList.toggle("wide", tab === "ads");
   let body;
   if (tab === "closed") body = closed.map(closedCard).join("") || `<div class="empty-tab">Sin ganadores</div>`;
   else if (tab === "games") body = `<div class="boards">${gamesTabHTML(S, openGame)}</div>`;
   else if (tab === "stats") body = statsTabHTML(S);
+  else if (tab === "ads") body = adsShellHTML();
   else body = `<div class="boards">${boardHTML(S.boardPred, "pred", ME)}${boardHTML(S.boardWant, "want", ME)}${extraBoardsHTML(S, ME)}</div>
     <p class="muted" style="font-size:13px;margin-top:14px">Empates: se desempata con el otro ranking.</p>`;
   const T = (id, label) => `<button data-t="${id}" class="${tab === id ? "on" : ""}">${label}</button>`;
   app.innerHTML = `<header><div class="top">
       <div class="brand"><div><h1>Prode <span>Game Awards</span></h1><div class="sub-brand">Resultados finales</div></div>
         <button class="who" id="who">${me ? "Viendo como<br><b style='color:var(--text)'>" + esc(me.name) + "</b> ▾" : "¿Quién sos? ▾"}</button></div>
-      <div class="tabs">${T("rank", "Ranking")}${T("closed", "Ganadores")}${T("games", "Juegos")}${T("stats", "📊 Stats")}</div>
+      <div class="tabs">${T("rank", "Ranking")}${T("closed", "Ganadores")}${T("games", "Juegos")}${T("stats", "📊 Stats")}${hasAds ? T("ads", "📺 Anuncios") : ""}</div>
     </div></header><div class="wrap">${body}</div>`;
   app.querySelectorAll(".tabs button").forEach(b => b.onclick = () => setTab(b.dataset.t));
   document.getElementById("who").onclick = showWho;
+  if (tab === "ads") adsMount(S.anuncios);
   app.querySelectorAll("li.tap").forEach(li => li.onclick = () => { openGame = openGame === li.dataset.k ? null : li.dataset.k; render(); });
 }
 
