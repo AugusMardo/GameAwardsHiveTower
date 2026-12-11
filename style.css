@@ -110,10 +110,15 @@ input { font: inherit; }
 .gag-t { grid-area: t; font-size: 11px; font-weight: 700; margin-top: 4px; line-height: 1.2; } .gag-of { grid-area: o; font-size: 11px; color: var(--muted); }
 .gag.on { border-color: var(--gold); background: var(--gold-soft); } .gag.on .gag-n { color: var(--gold); }
 .ads-layout { margin-top: 0; }
-.ads .ads-bar { margin-top: 14px; }
+.ads .ads-bar { margin-top: 10px; }
 .ads-side { display: none; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; margin-bottom: 12px; }
 .ads-side.open { display: block; }
-.ads-q { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 15px; }
+.ads-search { position: relative; margin-top: 14px; }
+.ads-search-i { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); font-size: 16px; opacity: .7; pointer-events: none; }
+.ads-q { width: 100%; padding: 13px 44px 13px 42px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 16px; }
+.ads-q::-webkit-search-cancel-button { display: none; }
+.ads-search-x { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; border: 0; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 14px; }
+.ads-search-x[hidden] { display: none; }
 .ads-q:focus { outline: 2px solid var(--gold); border-color: transparent; }
 .fgroup { margin-top: 14px; } .ftitle { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
 .fchips { display: flex; flex-wrap: wrap; gap: 6px; }

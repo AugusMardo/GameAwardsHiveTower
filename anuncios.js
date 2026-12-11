@@ -39,7 +39,8 @@ function adPassGroup(a, g, sel) {
 }
 function adPass(a, except) {
   if (adsF.q) {
-    const hay = adNorm([a.title, a.developer, a.publisher, a.country, a.desc, ...(a.genres || []), ...(a.tags || [])].join(" "));
+    const gagTxt = AD_GAGS.filter(g => a.gags && a.gags[g.k]).map(g => g.t + " " + a.gags[g.k]);
+    const hay = adNorm([a.title, a.developer, a.publisher, a.country, a.desc, a.release, ...(a.platforms || []), ...(a.genres || []), ...(a.tags || []), ...gagTxt].join(" "));
     if (!adNorm(adsF.q).split(/\s+/).every(w => hay.includes(w))) return false;
   }
   return AD_GROUPS.every(g => g === except || adPassGroup(a, g, adsF[g]));
@@ -133,11 +134,13 @@ function adsShellHTML() {
   return `<div class="ads">
     <div class="ads-sum" id="adsSum"></div>
     <div class="gags" id="adsGags"></div>
+    <div class="ads-search"><span class="ads-search-i">🔎</span>
+      <input id="adsQ" class="ads-q" type="search" enterkeyhint="search" placeholder="Buscar juego, estudio, tag, contador…" value="${esc(adsF.q)}">
+      <button class="ads-search-x" id="adsQx" aria-label="Borrar búsqueda" ${adsF.q ? "" : "hidden"}>✕</button></div>
     <div class="ads-bar"><button class="ads-ftoggle" id="adsToggle"></button><span id="adsCount"></span>
       <select id="adsSort"><option value="order">Orden de la gala</option><option value="year">Fecha de salida</option><option value="az">A–Z</option></select></div>
     <div class="ads-layout">
       <aside class="ads-side ${adsF.panel ? "open" : ""}" id="adsSide">
-        <input id="adsQ" class="ads-q" type="search" placeholder="Buscar juego, estudio, tag…" value="${esc(adsF.q)}">
         <div id="adsFilters"></div>
       </aside>
       <section class="ads-main">
@@ -168,10 +171,13 @@ function adsMount(data) {
     if (!b) return;
     if (b.id === "adsToggle") { adsF.panel = !adsF.panel; document.getElementById("adsSide").classList.toggle("open", adsF.panel); return; }
     if (b.dataset.more) adsF.more = true;
-    else if (b.dataset.clear) { AD_GROUPS.forEach(g => adsF[g].clear()); adsF.q = ""; document.getElementById("adsQ").value = ""; }
+    else if (b.dataset.clear) { AD_GROUPS.forEach(g => adsF[g].clear()); adsF.q = ""; document.getElementById("adsQ").value = ""; document.getElementById("adsQx").hidden = true; }
     else { const s = adsF[b.dataset.g]; s.has(b.dataset.v) ? s.delete(b.dataset.v) : s.add(b.dataset.v); }
     adsUpdate();
   });
-  document.getElementById("adsQ").addEventListener("input", e => { adsF.q = e.target.value.trim(); adsUpdate(); });
+  const q = document.getElementById("adsQ"), qx = document.getElementById("adsQx");
+  q.addEventListener("input", () => { adsF.q = q.value.trim(); qx.hidden = !q.value; adsUpdate(); });
+  q.addEventListener("keydown", e => { if (e.key === "Enter") q.blur(); });
+  qx.addEventListener("click", () => { q.value = ""; adsF.q = ""; qx.hidden = true; adsUpdate(); q.focus(); });
   document.getElementById("adsSort").addEventListener("change", e => { adsF.sort = e.target.value; adsUpdate(); });
 }
